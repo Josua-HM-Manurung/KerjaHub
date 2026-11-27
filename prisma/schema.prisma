@@ -1,0 +1,174 @@
+// KerjaHub database schema
+// Docs: https://www.prisma.io/docs/orm/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CANDIDATE
+  EMPLOYER
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  FREELANCE
+}
+
+enum WorkMode {
+  ONSITE
+  HYBRID
+  REMOTE
+}
+
+enum ExperienceLevel {
+  ENTRY
+  MID
+  SENIOR
+  LEAD
+}
+
+enum JobCategory {
+  ENGINEERING
+  DATA
+  DESIGN
+  PRODUCT
+  MARKETING
+  SALES
+  FINANCE
+  OPERATIONS
+  PEOPLE
+  OTHER
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  REVIEWING
+  INTERVIEW
+  OFFERED
+  HIRED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(CANDIDATE)
+
+  // Candidate profile (optional for employers)
+  headline  String?
+  bio       String?
+  location  String?
+  phone     String?
+  skills    String[] @default([])
+  resumeUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company      Company?
+  applications Application[]
+  savedJobs    SavedJob[]
+}
+
+model Company {
+  id          String  @id @default(cuid())
+  ownerId     String  @unique
+  name        String
+  slug        String  @unique
+  tagline     String?
+  description String
+  website     String?
+  location    String
+  industry    String
+  size        String?
+  logoUrl     String?
+  brandColor  String?
+  founded     Int?
+  perks       String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  jobs  Job[]
+}
+
+model Job {
+  id              String          @id @default(cuid())
+  companyId       String
+  title           String
+  category        JobCategory     @default(OTHER)
+  description     String
+  requirements    String
+  benefits        String?
+  location        String
+  workMode        WorkMode
+  employmentType  EmploymentType
+  experienceLevel ExperienceLevel
+  salaryMin       Int?
+  salaryMax       Int?
+  showSalary      Boolean         @default(true)
+  skills          String[]        @default([])
+  status          JobStatus       @default(DRAFT)
+  publishedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  applications Application[]
+  savedBy      SavedJob[]
+
+  @@index([status, publishedAt])
+  @@index([category, status])
+  @@index([companyId])
+}
+
+model Application {
+  id           String            @id @default(cuid())
+  jobId        String
+  candidateId  String
+  resumeUrl    String
+  coverLetter  String?
+  status       ApplicationStatus @default(APPLIED)
+  employerNote String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  job       Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate User @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, candidateId])
+  @@index([candidateId])
+  @@index([jobId, status])
+}
+
+model SavedJob {
+  userId    String
+  jobId     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([userId, jobId])
+  @@index([jobId])
+}
